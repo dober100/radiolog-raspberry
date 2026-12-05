@@ -30,7 +30,7 @@
 
 # RadioLog Connect: la Raspberry hace también de nodo de la comunidad Connect. DESACTIVADO por defecto.
 # Lo normal es activarlo con el botón de http://radiolog.local, que enseña la dirección y la huella para copiarlas.
-# En RadioLog: Configuración › Connect › Nodos › Red local › Añadir.
+# En RadioLog: Configuración › Connect › Nodos › «Buscar nodo en mi red» (o pegar el código del nodo de http://radiolog.local).
 # No abre puertos en el router. Para que sea público hace falta IP pública o IPv6 y abrir usted el puerto.
 # connect_nodo = si
 # connect_direccion = wss://mi-direccion-publica:7777   (vacío: solo en la red de casa)

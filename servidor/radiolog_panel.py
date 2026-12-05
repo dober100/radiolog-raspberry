@@ -75,7 +75,7 @@ def connect_estado(datos: Path = DIR_DATOS, info: Path = INFO_NODO) -> dict:
         activo = False
     d = (_leer_json(info) or {}) if activo else {}
     return {"instalado": Path("/opt/radiolog-connect").is_dir(), "pedido": pedido, "activo": activo,
-            "url": d.get("url", ""), "huella": d.get("huella", "")}
+            "url": d.get("url", ""), "huella": d.get("huella", ""), "codigo": d.get("codigo", "")}
 
 
 def pedir_connect(activo: bool, datos: Path = DIR_DATOS) -> None:
@@ -92,10 +92,16 @@ def bloque_connect(c: dict | None) -> str:
     e = html.escape
     if c.get("activo") and c.get("url"):
         estado = '<div class="enlace verde" style="font-size:22px">✔ Nodo activo</div>'
-        estado += (f'<table><tr><td>Dirección</td><td><b id="cn_url">{e(c["url"])}</b> <button onclick="copiar(\'cn_url\')">Copiar</button></td></tr>'
-                   f'<tr><td>Huella</td><td><b id="cn_huella" style="font-family:Consolas,monospace;font-size:15px;word-break:break-all">{e(c["huella"])}</b> '
-                   '<button onclick="copiar(\'cn_huella\')">Copiar</button></td></tr></table>'
-                   '<p class="peq">En RadioLog: Configuración › Connect › Nodos › active «Red local» y pulse «Añadir» con estos datos.</p>')
+        if c.get("codigo"):
+            estado += (f'<p>Código del nodo <button onclick="copiar(\'cn_codigo\')">Copiar</button></p>'
+                       f'<p><b id="cn_codigo" style="font-family:Consolas,monospace;font-size:13px;word-break:break-all">{e(c["codigo"])}</b></p>'
+                       '<p class="peq">En RadioLog: Configuración › Connect › Nodos, pegue el código y pulse «Añadir». '
+                       'En esta misma red también puede pulsar «Buscar nodo en mi red».</p>')
+        else:                                     # nodo de una versión anterior: dirección y huella por separado
+            estado += (f'<table><tr><td>Dirección</td><td><b id="cn_url">{e(c["url"])}</b> <button onclick="copiar(\'cn_url\')">Copiar</button></td></tr>'
+                       f'<tr><td>Huella</td><td><b id="cn_huella" style="font-family:Consolas,monospace;font-size:15px;word-break:break-all">{e(c["huella"])}</b> '
+                       '<button onclick="copiar(\'cn_huella\')">Copiar</button></td></tr></table>'
+                       '<p class="peq">En RadioLog: Configuración › Connect › Nodos › Opciones avanzadas, active «Red local» y pulse «Añadir» con estos datos.</p>')
         boton = '<form method="post" action="/connect/desactivar"><button class="enlace ambar" type="submit">Desactivar el nodo</button></form>'
     elif c.get("pedido"):
         estado, boton = '<div class="enlace ambar" style="font-size:22px">… Arrancando el nodo</div>', \
