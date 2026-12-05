@@ -91,7 +91,7 @@ def bloque_connect(c: dict | None) -> str:
         return ""
     e = html.escape
     if c.get("activo") and c.get("url"):
-        estado = '<div class="enlace verde" style="font-size:22px">✔ Nodo activo</div>'
+        estado = '<div class="pill verde">✔ Activo</div>'
         if c.get("codigo"):
             estado += (f'<p>Código del nodo <button onclick="copiar(\'cn_codigo\',this)">Copiar</button></p>'
                        f'<p><b id="cn_codigo" style="font-family:Consolas,monospace;font-size:13px;word-break:break-all">{e(c["codigo"])}</b></p>'
@@ -104,13 +104,13 @@ def bloque_connect(c: dict | None) -> str:
                        '<p class="peq">En RadioLog: Configuración › Connect › Nodos › Opciones avanzadas, active «Red local» y pulse «Añadir» con estos datos.</p>')
         boton = '<form method="post" action="/connect/desactivar"><button class="enlace ambar" type="submit">Desactivar el nodo</button></form>'
     elif c.get("pedido"):
-        estado, boton = '<div class="enlace ambar" style="font-size:22px">… Arrancando el nodo</div>', \
+        estado, boton = '<div class="pill ambar">… Arrancando</div><p class="peq">Tarda unos segundos.</p>', \
             '<form method="post" action="/connect/desactivar"><button class="enlace ambar" type="submit">Desactivar el nodo</button></form>'
     else:
-        estado = ('<p>Desactivado. Si lo activa, esta Raspberry hará también de nodo de la comunidad RadioLog Connect en su red de casa. '
+        estado = ('<div class="pill gris">Desactivado</div><p class="peq">Si lo activa, esta Raspberry hará también de nodo de la comunidad RadioLog Connect en su red de casa. '
                   'No abre puertos del router ni afecta a la radio.</p>')
         boton = '<form method="post" action="/connect/activar"><button class="enlace azul" type="submit">Activar el nodo</button></form>'
-    return f'<div class="caja"><div class="cab">RadioLog Connect</div>{estado}{boton}</div>'
+    return f'<section class="sec" id="connect"><h2>RadioLog Connect</h2>{estado}{boton}</section>'
 
 
 SEGUNDOS_EMPAREJAR = 120
@@ -267,7 +267,10 @@ def _bloque_pasos(estado: dict, ts: dict, enlazada: bool, vpn_probada: dict | No
         if p["fuera"] and not fuera_marcado:
             fuera_marcado = True
             nota = "✔ Ya puede usar la radio desde su casa." if pasos[0]["hecho"] else "Lo siguiente es solo para usarla desde fuera de casa."
-            sal.append(f'</ol><div class="sep">{nota}<br><small>Para usarla desde otro sitio, siga:</small></div><ol class="pasos" start="{i + 1}">')
+            abierto = " open" if ahora is not None and ahora >= i else ""
+            sal.append(f'</ol><details id="fuera" class="fuera"{abierto}><summary><span class="sep">{nota}</span> '
+                       f'<small>Para usarla desde otro sitio: {sum(1 for q in pasos[i:] if q["hecho"])} de {total - i} pasos hechos</small></summary>'
+                       f'<ol class="pasos" start="{i + 1}">')
         if i == ahora:
             sal.append(f'<li class="paso ahora"><div class="cab"><span class="tag">AHORA</span> {html.escape(p["titulo"])}</div>'
                        f'<div class="cuerpo">{cuerpos[p["id"]]()}</div></li>')
@@ -275,7 +278,7 @@ def _bloque_pasos(estado: dict, ts: dict, enlazada: bool, vpn_probada: dict | No
             sal.append(f'<li class="paso hecho">✔ {_linea_hecha(p, ts, emparejado)}</li>')
         else:
             sal.append(f'<li class="paso despues">{html.escape(p["titulo"])} <small>· después</small></li>')
-    sal.append("</ol>")
+    sal.append("</ol></details>" if fuera_marcado else "</ol>")
     return "".join(sal)
 
 
@@ -296,12 +299,12 @@ def pagina(estado: dict, nombre_equipo: str, ips: list[str], emparejar_restante:
                   "<p>Audio: <b>no encontrado</b> <small>(sin él RadioLog no recibe ni manda sonido; compruebe el cable de audio USB)</small></p>")
     direccion = f"{nombre_equipo}.local"
     otras = " · ".join(e(i) for i in ips)
-    datos = ""
+    datos = mano = ""
     if en_marcha:
         clave = e(estado.get("clave", ""))
         datos = _bloque_pasos(estado, tailscale or {"instalado": False}, bool(enlazada or emparejado), vpn_probada, emparejar_restante, emparejado, foco)
-        datos += f"""
-<details class="caja">
+        mano = f"""
+<details id="a_mano" class="caja">
  <summary>Prefiero teclear los datos a mano</summary>
  <table>
   <tr><td>Dirección</td><td><b>{e(direccion)}</b></td></tr>
@@ -312,12 +315,19 @@ def pagina(estado: dict, nombre_equipo: str, ips: list[str], emparejar_restante:
 </details>"""
     return f"""<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="{2 if emparejar_restante > 0 else 5}"><title>RadioLog · Servidor de radio</title>
+<noscript><meta http-equiv="refresh" content="{2 if emparejar_restante > 0 else 5}"></noscript><title>RadioLog · Servidor de radio</title>
 <style>
  body{{font-family:system-ui,Segoe UI,Arial,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:18px;font-size:21px;max-width:880px;margin-left:auto;margin-right:auto}}
  h1{{font-size:28px;margin:0 0 14px}}
  .estado{{background:{fondo};color:{texto};border-radius:12px;padding:16px;font-size:24px;margin-bottom:12px}}
- .caja{{background:#1e293b;border-radius:12px;padding:16px;margin-top:20px}}
+ .caja{{background:#0f172a;border-radius:12px;padding:12px 16px;margin-top:14px}}
+ .sec{{background:#1e293b;border-radius:16px;padding:18px 20px;margin:0 0 18px}}
+ h2{{font-size:24px;margin:0 0 12px;color:#f1f5f9}}
+ main{{padding-bottom:30vh}} #connect{{min-height:400px;display:flex;flex-direction:column;box-sizing:border-box}} #connect form{{margin-top:auto}}
+ .pill{{display:inline-block;border-radius:999px;padding:6px 16px;font-size:20px;font-weight:bold;margin-bottom:4px}}
+ .pill.gris{{background:#334155;color:#cbd5e1}}
+ details.fuera{{margin-top:8px}} details.fuera>summary{{list-style:none;padding:12px 0;border-top:2px dashed #475569}}
+ details.fuera>summary::before{{content:"▸ ";color:#94a3b8}} details.fuera[open]>summary::before{{content:"▾ "}}
  summary{{cursor:pointer;font-size:20px;color:#cbd5e1}}
  table{{width:100%;border-collapse:collapse;margin-top:10px}} td{{padding:10px 6px;border-bottom:1px solid #334155;font-size:24px}} td:first-child{{color:#94a3b8;width:34%}}
  .peq,small{{color:#94a3b8;font-size:16px}} button{{font-size:18px;padding:6px 14px;margin-left:10px}}
@@ -327,10 +337,10 @@ def pagina(estado: dict, nombre_equipo: str, ips: list[str], emparejar_restante:
  .barra i{{display:block;height:100%;background:#22c55e}}
  ol.pasos{{list-style:none;padding:0;margin:0}} .paso{{border-radius:14px;margin:12px 0;padding:14px 18px}}
  .paso.hecho{{background:#14532d;color:#bbf7d0;font-size:20px}}
- .paso.despues{{background:#1e293b;color:#94a3b8;font-size:20px}}
- .paso.ahora{{background:#1e293b;border:3px solid #3b82f6;padding:18px 20px}}
+ .paso.despues{{background:#0f172a;color:#94a3b8;font-size:20px}}
+ .paso.ahora{{background:#0f172a;border:3px solid #3b82f6;padding:18px 20px}}
  .cab{{font-size:27px;font-weight:bold;margin-bottom:10px}} .tag{{background:#3b82f6;color:#fff;border-radius:8px;padding:2px 10px;font-size:20px;margin-right:6px}}
- .sep{{text-align:center;color:#cbd5e1;font-size:20px;margin:22px 0 4px;padding-top:14px;border-top:2px dashed #475569}}
+ .sep{{color:#e2e8f0;font-size:20px}}
  ol.mini{{padding-left:26px;line-height:1.6;font-size:22px;margin:8px 0 14px}}
  .enlace{{display:block;width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:bold;padding:18px 20px;margin:8px 0;border:0;border-radius:12px;color:#fff}}
  .enlace small{{display:block;font-size:17px;font-weight:normal;margin-top:4px;color:inherit;opacity:.92}}
@@ -339,9 +349,22 @@ def pagina(estado: dict, nombre_equipo: str, ips: list[str], emparejar_restante:
  .parpadeo{{animation:lat 1.2s ease-in-out infinite}} @keyframes lat{{50%{{opacity:.55}}}}
 </style></head><body>
 <h1>RadioLog · Servidor de radio</h1>
-<div class="estado">{icono} {e(estado.get('mensaje', ''))}</div>
-{filas}{datos}{bloque_connect(connect)}
-<script>function _aviso(b,t){{if(!b)return;var o=b.dataset.t||b.textContent;b.dataset.t=o;b.textContent=t;setTimeout(function(){{b.textContent=o}},2500)}}function _seleccionar(el){{var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();s.removeAllRanges();s.addRange(r)}}function copiar(i,b){{var el=document.getElementById(i||'clave'),t=el.textContent,ok=false;var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.top='-1000px';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);try{{ok=document.execCommand('copy')}}catch(e){{ok=false}}document.body.removeChild(ta);if(ok){{_aviso(b,'✔ Copiado');return}}if(navigator.clipboard&&window.isSecureContext){{navigator.clipboard.writeText(t).then(function(){{_aviso(b,'✔ Copiado')}},function(){{_seleccionar(el);_aviso(b,'Pulse Ctrl+C')}});return}}_seleccionar(el);_aviso(b,'Pulse Ctrl+C')}}</script>
+<main id="contenido" data-cada="{2 if emparejar_restante > 0 else 5}">
+<section class="sec" id="radio"><h2>Radio</h2><div class="estado">{icono} {e(estado.get('mensaje', ''))}</div>{filas}{mano}</section>
+{'<section class="sec" id="enlace"><h2>Enlace con RadioLog</h2>' + datos + '</section>' if datos else ''}
+{bloque_connect(connect)}
+</main>
+<script>function _aviso(b,t){{if(!b)return;var o=b.dataset.t||b.textContent;b.dataset.t=o;b.textContent=t;setTimeout(function(){{b.textContent=o}},2500)}}function _seleccionar(el){{var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();s.removeAllRanges();s.addRange(r)}}function copiar(i,b){{var el=document.getElementById(i||'clave'),t=el.textContent,ok=false;var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.top='-1000px';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);try{{ok=document.execCommand('copy')}}catch(e){{ok=false}}document.body.removeChild(ta);if(ok){{_aviso(b,'✔ Copiado');return}}if(navigator.clipboard&&window.isSecureContext){{navigator.clipboard.writeText(t).then(function(){{_aviso(b,'✔ Copiado')}},function(){{_seleccionar(el);_aviso(b,'Pulse Ctrl+C')}});return}}_seleccionar(el);_aviso(b,'Pulse Ctrl+C')}}
+var _plegados={{}},_reloj=null;
+document.addEventListener('toggle',function(ev){{if(ev.target.id)_plegados[ev.target.id]=ev.target.open}},true);
+function _poner(t,url){{var n=new DOMParser().parseFromString(t,'text/html').getElementById('contenido'),c=document.getElementById('contenido');if(!n||!c)return;
+ for(var k in _plegados){{var d=n.querySelector('#'+k);if(d)d.open=_plegados[k]}}c.replaceWith(n);if(url&&url!==location.href)history.replaceState(null,'',url);_programar()}}
+function _programar(){{clearTimeout(_reloj);var c=document.getElementById('contenido');_reloj=setTimeout(_refrescar,1000*((c&&+c.dataset.cada)||5))}}
+function _refrescar(){{if(document.hidden||(window.getSelection&&String(window.getSelection()))){{_programar();return}}
+ fetch(location.href,{{cache:'no-store'}}).then(function(r){{return r.text()}}).then(function(t){{_poner(t)}},_programar)}}
+document.addEventListener('submit',function(ev){{var f=ev.target;ev.preventDefault();var b=f.querySelector('button');if(b)b.disabled=true;
+ fetch(f.action,{{method:'POST',cache:'no-store'}}).then(function(r){{return r.text().then(function(t){{_poner(t,r.url)}})}},function(){{location.reload()}})}});
+_programar();</script>
 </body></html>"""
 
 
