@@ -1,0 +1,9 @@
+[Unit]
+Description=RadioLog Connect: vigila el interruptor del nodo de la página
+
+[Path]
+PathChanged=/var/lib/radiolog/connect_nodo.json
+Unit=radiolog-connect-control.service
+
+[Install]
+WantedBy=multi-user.target

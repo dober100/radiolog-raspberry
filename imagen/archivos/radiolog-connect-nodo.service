@@ -1,0 +1,28 @@
+[Unit]
+Description=RadioLog Connect: nodo comunitario (OPCIONAL; se activa desde http://radiolog.local)
+Wants=network-online.target
+After=network-online.target radiolog-primer-arranque.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=-/etc/radiolog-connect-nodo.conf
+ExecStart=/usr/bin/python3 -I -u /opt/radiolog-connect/nodo_servicio.py
+StateDirectory=radiolog-connect-nodo
+StateDirectoryMode=0700
+RuntimeDirectory=radiolog-connect-nodo
+RuntimeDirectoryMode=0755
+Environment=RLC_NODE_INFO=/run/radiolog-connect-nodo/nodo.json
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=300M
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

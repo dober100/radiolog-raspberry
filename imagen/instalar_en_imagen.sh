@@ -35,6 +35,16 @@ install -m 755 "$REPO/imagen/archivos/primer_arranque.sh" /opt/radiolog/primer_a
 cp "$REPO"/imagen/archivos/*.service /etc/systemd/system/
 systemctl enable radiolog-servidor.service radiolog-panel.service radiolog-primer-arranque.service radiolog-tailscale.service
 
+# 3b. RadioLog Connect: nodo comunitario OPCIONAL. Se instala pero queda APAGADO; solo se enciende si el usuario pone
+#     el botón de http://radiolog.local (o «connect_nodo = si» en radiolog.txt). No abre puertos en el router.
+pip3 install --no-cache-dir --break-system-packages nostr-sdk==0.45.2 websockets==17.4 "cryptography>=42"
+install -d /opt/radiolog-connect
+cp -a "$REPO/connect/." /opt/radiolog-connect/
+python3 -I -c "import sys; sys.path.insert(0, '/opt/radiolog-connect'); import rlconnect.node; print('Connect: bien')"
+install -m 755 "$REPO/imagen/archivos/connect_control.sh" /opt/radiolog-connect/connect_control.sh
+cp "$REPO/imagen/archivos/radiolog-connect-control.path" /etc/systemd/system/
+systemctl enable radiolog-connect-control.path
+
 # 4. Nombre en la red: radiolog.local (el equipo se llamaba raspberrypi) y hora de España
 echo radiolog > /etc/hostname
 if grep -q '^127\.0\.1\.1' /etc/hosts; then sed -i 's/^127\.0\.1\.1.*/127.0.1.1\tradiolog/' /etc/hosts; else printf '127.0.1.1\tradiolog\n' >> /etc/hosts; fi

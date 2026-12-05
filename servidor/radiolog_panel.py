@@ -13,6 +13,7 @@ import html
 import json
 import os
 import socket
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -57,6 +58,53 @@ def ips_locales() -> list[str]:
     except OSError:
         pass
     return [i for i in ips if not i.startswith("127.")]
+
+
+# ── RadioLog Connect: nodo comunitario OPCIONAL. La página solo escribe el deseo (connect_nodo.json); el servicio radiolog-connect-control (root)
+#    lo ve y enciende o apaga el nodo. La dirección y la huella las publica el nodo en /run/radiolog-connect-nodo/nodo.json (no son secretas).
+INFO_NODO = Path("/run/radiolog-connect-nodo/nodo.json")
+
+
+def connect_estado(datos: Path = DIR_DATOS, info: Path = INFO_NODO) -> dict:
+    """{instalado, pedido, activo, url, huella}. Función aparte para poder sustituirla en las pruebas."""
+    pedido = bool((_leer_json(datos / "connect_nodo.json") or {}).get("activo"))
+    try:
+        r = subprocess.run(["systemctl", "is-active", "radiolog-connect-nodo"], capture_output=True, text=True, timeout=3)
+        activo = r.stdout.strip() == "active"
+    except (OSError, subprocess.SubprocessError):
+        activo = False
+    d = (_leer_json(info) or {}) if activo else {}
+    return {"instalado": Path("/opt/radiolog-connect").is_dir(), "pedido": pedido, "activo": activo,
+            "url": d.get("url", ""), "huella": d.get("huella", "")}
+
+
+def pedir_connect(activo: bool, datos: Path = DIR_DATOS) -> None:
+    datos.mkdir(parents=True, exist_ok=True)
+    tmp = datos / "connect_nodo.json.tmp"
+    tmp.write_text(json.dumps({"activo": bool(activo)}), encoding="utf-8")
+    os.replace(tmp, datos / "connect_nodo.json")
+
+
+def bloque_connect(c: dict | None) -> str:
+    """Tarjeta de RadioLog Connect: estado, interruptor y, si está activo, dirección y huella para copiarlas."""
+    if not c or not c.get("instalado"):
+        return ""
+    e = html.escape
+    if c.get("activo") and c.get("url"):
+        estado = '<div class="enlace verde" style="font-size:22px">✔ Nodo activo</div>'
+        estado += (f'<table><tr><td>Dirección</td><td><b id="cn_url">{e(c["url"])}</b> <button onclick="copiar(\'cn_url\')">Copiar</button></td></tr>'
+                   f'<tr><td>Huella</td><td><b id="cn_huella" style="font-family:Consolas,monospace;font-size:15px;word-break:break-all">{e(c["huella"])}</b> '
+                   '<button onclick="copiar(\'cn_huella\')">Copiar</button></td></tr></table>'
+                   '<p class="peq">En RadioLog: Configuración › Connect › Nodos › active «Red local» y pulse «Añadir» con estos datos.</p>')
+        boton = '<form method="post" action="/connect/desactivar"><button class="enlace ambar" type="submit">Desactivar el nodo</button></form>'
+    elif c.get("pedido"):
+        estado, boton = '<div class="enlace ambar" style="font-size:22px">… Arrancando el nodo</div>', \
+            '<form method="post" action="/connect/desactivar"><button class="enlace ambar" type="submit">Desactivar el nodo</button></form>'
+    else:
+        estado = ('<p>Desactivado. Si lo activa, esta Raspberry hará también de nodo de la comunidad RadioLog Connect en su red de casa. '
+                  'No abre puertos del router ni afecta a la radio.</p>')
+        boton = '<form method="post" action="/connect/activar"><button class="enlace azul" type="submit">Activar el nodo</button></form>'
+    return f'<div class="caja"><div class="cab">RadioLog Connect</div>{estado}{boton}</div>'
 
 
 SEGUNDOS_EMPAREJAR = 120
@@ -226,7 +274,8 @@ def _bloque_pasos(estado: dict, ts: dict, enlazada: bool, vpn_probada: dict | No
 
 
 def pagina(estado: dict, nombre_equipo: str, ips: list[str], emparejar_restante: int = 0, emparejado: dict | None = None,
-           tailscale: dict | None = None, vpn_probada: dict | None = None, enlazada: bool = False, foco: str = "") -> str:
+           tailscale: dict | None = None, vpn_probada: dict | None = None, enlazada: bool = False, foco: str = "",
+           connect: dict | None = None) -> str:
     """El HTML de la página (autocontenido, se refresca solo): el estado de la radio y, debajo, la lista de pasos con el que toca ahora bien grande.
     `enlazada`: ya se emparejó alguna vez con un RadioLog (aunque hace rato). `foco`: el paso que se quiere ver grande (?paso=vpn / ?paso=enlazar)."""
     e = html.escape
@@ -285,8 +334,8 @@ def pagina(estado: dict, nombre_equipo: str, ips: list[str], emparejar_restante:
 </style></head><body>
 <h1>RadioLog · Servidor de radio</h1>
 <div class="estado">{icono} {e(estado.get('mensaje', ''))}</div>
-{filas}{datos}
-<script>function copiar(){{navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('clave').textContent)}}</script>
+{filas}{datos}{bloque_connect(connect)}
+<script>function copiar(i){{navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(i||'clave').textContent)}}</script>
 </body></html>"""
 
 
@@ -298,7 +347,8 @@ class _Manejador(BaseHTTPRequestHandler):
             foco = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("paso") or [""])[0]
             enlazada = ultimo_emparejado(self.datos, maximo_s=10 ** 12) is not None            # ¿se emparejó alguna vez, aunque hace rato?
             cuerpo = pagina(leer_estado(self.datos), socket.gethostname(), ips_locales(), emparejamiento_restante(self.datos), ultimo_emparejado(self.datos),
-                            tailscale_estado(), _leer_json(self.datos / "vpn_probada.json"), enlazada, foco).encode("utf-8")
+                            tailscale_estado(), _leer_json(self.datos / "vpn_probada.json"), enlazada, foco,
+                            connect_estado(self.datos)).encode("utf-8")
             tipo = "text/html; charset=utf-8"
         elif self.path.split("?")[0] == "/estado.json":
             e = leer_estado(self.datos)
@@ -317,10 +367,13 @@ class _Manejador(BaseHTTPRequestHandler):
 
     def do_POST(self):
         ruta = self.path.split("?")[0]
-        if ruta not in ("/emparejar", "/tailscale/conectar"):
+        if ruta not in ("/emparejar", "/tailscale/conectar", "/connect/activar", "/connect/desactivar"):
             self.send_error(404)
             return
-        if ruta == "/tailscale/conectar":
+        if ruta.startswith("/connect/"):
+            pedir_connect(ruta == "/connect/activar", self.datos)
+            vuelta = "/"
+        elif ruta == "/tailscale/conectar":
             TS.iniciar_union(socket.gethostname().split(".")[0] or "radiolog", fichero_salida=str(self.datos / "tailscale_up.log"))
             vuelta = "/?paso=vpn"                          # que la página siga en ese paso (si no, volvería al primero)
         else:

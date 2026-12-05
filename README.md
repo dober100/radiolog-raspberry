@@ -50,6 +50,7 @@ Para actualizar el servidor dentro de la imagen: en el proyecto de RadioLog, `py
 - Si `radiolog.local` no se encuentra en algún ordenador, la página también enseña la dirección numérica (`192.168.x.x`), que vale igual.
 - Para que quien mantiene el equipo pueda entrar a mirar qué pasa: poner `ssh_clave = ...` en `radiolog.txt` (usuario `radiolog`). Sin eso, nadie puede entrar.
 - Los registros del servidor están en `/var/lib/radiolog/servidor.log`.
+- **RadioLog Connect (opcional, apagado por defecto):** con el botón «Activar el nodo» de `http://radiolog.local` (o `connect_nodo = si` en `radiolog.txt`), la Raspberry hace también de nodo de Connect (servicio `radiolog-connect-nodo`, puerto 7777, código en `connect/`). No abre puertos del router. La página enseña la dirección y la huella para copiarlas; en RadioLog se añade en Configuración › Connect › Nodos (con «Red local»).
 
 ## Lo que NO está probado todavía
 

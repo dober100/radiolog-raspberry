@@ -1,0 +1,6 @@
+[Unit]
+Description=RadioLog Connect: enciende o apaga el nodo según la página
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/radiolog-connect/connect_control.sh
