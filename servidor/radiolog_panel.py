@@ -93,14 +93,14 @@ def bloque_connect(c: dict | None) -> str:
     if c.get("activo") and c.get("url"):
         estado = '<div class="enlace verde" style="font-size:22px">✔ Nodo activo</div>'
         if c.get("codigo"):
-            estado += (f'<p>Código del nodo <button onclick="copiar(\'cn_codigo\')">Copiar</button></p>'
+            estado += (f'<p>Código del nodo <button onclick="copiar(\'cn_codigo\',this)">Copiar</button></p>'
                        f'<p><b id="cn_codigo" style="font-family:Consolas,monospace;font-size:13px;word-break:break-all">{e(c["codigo"])}</b></p>'
                        '<p class="peq">En RadioLog: Configuración › Connect › Nodos, pegue el código y pulse «Añadir». '
                        'En esta misma red también puede pulsar «Buscar nodo en mi red».</p>')
         else:                                     # nodo de una versión anterior: dirección y huella por separado
-            estado += (f'<table><tr><td>Dirección</td><td><b id="cn_url">{e(c["url"])}</b> <button onclick="copiar(\'cn_url\')">Copiar</button></td></tr>'
+            estado += (f'<table><tr><td>Dirección</td><td><b id="cn_url">{e(c["url"])}</b> <button onclick="copiar(\'cn_url\',this)">Copiar</button></td></tr>'
                        f'<tr><td>Huella</td><td><b id="cn_huella" style="font-family:Consolas,monospace;font-size:15px;word-break:break-all">{e(c["huella"])}</b> '
-                       '<button onclick="copiar(\'cn_huella\')">Copiar</button></td></tr></table>'
+                       '<button onclick="copiar(\'cn_huella\',this)">Copiar</button></td></tr></table>'
                        '<p class="peq">En RadioLog: Configuración › Connect › Nodos › Opciones avanzadas, active «Red local» y pulse «Añadir» con estos datos.</p>')
         boton = '<form method="post" action="/connect/desactivar"><button class="enlace ambar" type="submit">Desactivar el nodo</button></form>'
     elif c.get("pedido"):
@@ -306,7 +306,7 @@ def pagina(estado: dict, nombre_equipo: str, ips: list[str], emparejar_restante:
  <table>
   <tr><td>Dirección</td><td><b>{e(direccion)}</b></td></tr>
   <tr><td>Puerto</td><td><b>{int(estado.get('puerto_red', 8765))}</b></td></tr>
-  <tr><td>Clave</td><td><b id="clave">{clave}</b> <button onclick="copiar()">Copiar</button></td></tr>
+  <tr><td>Clave</td><td><b id="clave">{clave}</b> <button onclick="copiar('clave',this)">Copiar</button></td></tr>
  </table>
  <p class="peq">Si «{e(direccion)}» no funciona en su ordenador, use la dirección numérica: <b>{otras or 'sin red'}</b></p>
 </details>"""
@@ -341,7 +341,7 @@ def pagina(estado: dict, nombre_equipo: str, ips: list[str], emparejar_restante:
 <h1>RadioLog · Servidor de radio</h1>
 <div class="estado">{icono} {e(estado.get('mensaje', ''))}</div>
 {filas}{datos}{bloque_connect(connect)}
-<script>function copiar(i){{navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(i||'clave').textContent)}}</script>
+<script>function _aviso(b,t){{if(!b)return;var o=b.dataset.t||b.textContent;b.dataset.t=o;b.textContent=t;setTimeout(function(){{b.textContent=o}},2500)}}function _seleccionar(el){{var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();s.removeAllRanges();s.addRange(r)}}function copiar(i,b){{var el=document.getElementById(i||'clave'),t=el.textContent,ok=false;var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.top='-1000px';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);try{{ok=document.execCommand('copy')}}catch(e){{ok=false}}document.body.removeChild(ta);if(ok){{_aviso(b,'✔ Copiado');return}}if(navigator.clipboard&&window.isSecureContext){{navigator.clipboard.writeText(t).then(function(){{_aviso(b,'✔ Copiado')}},function(){{_seleccionar(el);_aviso(b,'Pulse Ctrl+C')}});return}}_seleccionar(el);_aviso(b,'Pulse Ctrl+C')}}</script>
 </body></html>"""
 
 
